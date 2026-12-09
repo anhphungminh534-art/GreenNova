@@ -591,11 +591,11 @@ export function createAdminRouter(database) {
         if (maxBoxes !== null && maxBoxes < maxBooked) {
           return response.status(409).json({ error: `Số lượng tối đa không thể thấp hơn ${maxBooked} hộp đã đặt.` })
         }
-<<<<<<< HEAD
-        const weekChanges = { name, price: Long.fromNumber(price), items: normalized.items, pricingMode, selectedForWeek: true }
-=======
-        const weekChanges = { name, price: Long.fromNumber(price), items: normalized.items, pricingMode, ...(startBoundary && endBoundary ? { startDate: startBoundary, endDate: endBoundary } : {}) }
->>>>>>> 901bb1c77ff79e792493718d41511465e9d262a0
+        const weekChanges = {
+          name, price: Long.fromNumber(price), items: normalized.items, pricingMode,
+          selectedForWeek: true,
+          ...(startBoundary && endBoundary ? { startDate: startBoundary, endDate: endBoundary } : {}),
+        }
         weekChanges.updatedAt = now
         if (maxBoxes !== null) weekChanges.maxBoxes = maxBoxes
         let savedWeekId = week?._id
@@ -691,19 +691,17 @@ export function createAdminRouter(database) {
             : existing.status === 'Đã đóng'
               ? (startDate <= now && endDate >= now ? 'Đang mở' : 'Sắp mở')
               : existing.status
-<<<<<<< HEAD
           await farmBoxWeeks.updateOne({ _id: existing._id }, { $set: {
             selectedForWeek: true,
             status: nextStatus,
+            startDate: startBoundary,
+            endDate: endBoundary,
             price: Long.fromNumber(entry.price),
             pricingMode: entry.pricingMode === 'auto' ? 'auto' : 'manual',
             maxBoxes,
             items: normalized.items,
             updatedAt: now,
           } })
-=======
-          await farmBoxWeeks.updateOne({ _id: existing._id }, { $set: { selectedForWeek: true, status: nextStatus, startDate: startBoundary, endDate: endBoundary } })
->>>>>>> 901bb1c77ff79e792493718d41511465e9d262a0
           continue
         }
         const price = entry.price
