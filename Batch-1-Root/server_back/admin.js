@@ -295,9 +295,14 @@ export function createAdminRouter(database) {
       const key = productId.toString()
       grouped.set(key, { productId, quantity: (grouped.get(key)?.quantity || 0) + quantity })
     }
-    const normalized = [...grouped.values()]
-    const found = await products.countDocuments({ _id: { $in: normalized.map((item) => item.productId) } })
-    if (found !== normalized.length) return { error: 'Một hoặc nhiều sản phẩm thành phần không tồn tại.' }
+   const normalized = [...grouped.values()]
+    const ids = normalized.map((item) => item.productId)
+    const [foundProducts, foundImperfect] = await Promise.all([
+      products.find({ _id: { $in: ids } }, { projection: { _id: 1 } }).toArray(),
+      imperfectForCombos.find({ _id: { $in: ids } }, { projection: { _id: 1 } }).toArray(),
+    ])
+    const validIds = new Set([...foundProducts, ...foundImperfect].map((doc) => doc._id.toString()))
+    if (normalized.some((item) => !validIds.has(item.productId.toString()))) return { error: 'Một hoặc nhiều sản phẩm thành phần không tồn tại.' }
     return { items: normalized.map(({ productId, quantity }) => ({ productId, [quantityField]: decimal(quantity) })) }
   }
 
@@ -313,7 +318,13 @@ export function createAdminRouter(database) {
           inventory.find({ productId: { $in: productIds } }).toArray(),
         ])
         : [[], []]
-      const productById = new Map(productRecords.map((product) => [product._id.toString(), product]))
+      const imperfectRecords = productIds.length
+        ? await imperfectForCombos.find({ _id: { $in: productIds } }, { projection: { name: 1, weightUnit: 1, unit: 1 } }).toArray()
+        : []
+      const productById = new Map([
+        ...imperfectRecords.map((doc) => [doc._id.toString(), { ...doc, unit: doc.unit || doc.weightUnit || 'kg' }]),
+        ...productRecords.map((product) => [product._id.toString(), product]),
+      ])
       const stockById = new Map(stockRecords.map((stock) => [stock.productId.toString(), stock]))
       return response.json({ data: records.map((combo) => {
         const items = (combo.items || []).map((item) => {
