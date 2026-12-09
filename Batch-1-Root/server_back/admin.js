@@ -573,22 +573,20 @@ export function createAdminRouter(database) {
           || slotEnd.getTime() - slotStart.getTime() > 8 * 24 * 60 * 60 * 1000)) {
           return response.status(400).json({ error: 'Khoảng thời gian Farm Box không hợp lệ.' })
         }
-        const startBoundary = slotStart ? new Date(slotStart) : null
+       const startBoundary = slotStart ? new Date(slotStart) : null
         const endBoundary = slotEnd ? new Date(slotEnd) : null
-        startBoundary?.setHours(0, 0, 0, 0)
-        endBoundary?.setHours(23, 59, 59, 999)
         const week = weekIdValue
           ? await farmBoxWeeks.findOne({ _id: new ObjectId(weekIdValue), farmBoxId })
           : await farmBoxWeeks.findOne({
             farmBoxId,
-            startDate: { $gte: startBoundary, $lte: new Date(startBoundary.getTime() + 24 * 60 * 60 * 1000 - 1) },
+            startDate: { $gte: new Date(startBoundary.getTime() - 18 * 60 * 60 * 1000), $lte: new Date(startBoundary.getTime() + 18 * 60 * 60 * 1000) },
           })
         if (weekIdValue && !week) return response.status(404).json({ error: 'Không tìm thấy tuần của Farm Box này.' })
         const maxBooked = Number(week?.bookedBoxes || 0)
         if (maxBoxes !== null && maxBoxes < maxBooked) {
           return response.status(409).json({ error: `Số lượng tối đa không thể thấp hơn ${maxBooked} hộp đã đặt.` })
         }
-        const weekChanges = { name, price: Long.fromNumber(price), items: normalized.items, pricingMode }
+        const weekChanges = { name, price: Long.fromNumber(price), items: normalized.items, pricingMode, ...(startBoundary && endBoundary ? { startDate: startBoundary, endDate: endBoundary } : {}) }
         weekChanges.updatedAt = now
         if (maxBoxes !== null) weekChanges.maxBoxes = maxBoxes
         let savedWeekId = week?._id
@@ -651,11 +649,9 @@ export function createAdminRouter(database) {
         uniqueSelections.set(id, { ...entry, farmBoxId: id, price })
       }
       const startBoundary = new Date(startDate)
-      startBoundary.setHours(0, 0, 0, 0)
       const endBoundary = new Date(endDate)
-      endBoundary.setHours(23, 59, 59, 999)
       const existingWeeks = await farmBoxWeeks.find({
-        startDate: { $gte: startBoundary, $lte: new Date(startBoundary.getTime() + 24 * 60 * 60 * 1000 - 1) },
+        startDate: { $gte: new Date(startBoundary.getTime() - 18 * 60 * 60 * 1000), $lte: new Date(startBoundary.getTime() + 18 * 60 * 60 * 1000) },
       }).toArray()
       const existingByBox = new Map(existingWeeks.map((week) => [week.farmBoxId.toString(), week]))
       const selectedIds = new Set(uniqueSelections.keys())
@@ -675,7 +671,7 @@ export function createAdminRouter(database) {
             : existing.status === 'Đã đóng'
               ? (startDate <= now && endDate >= now ? 'Đang mở' : 'Sắp mở')
               : existing.status
-          await farmBoxWeeks.updateOne({ _id: existing._id }, { $set: { selectedForWeek: true, status: nextStatus } })
+          await farmBoxWeeks.updateOne({ _id: existing._id }, { $set: { selectedForWeek: true, status: nextStatus, startDate: startBoundary, endDate: endBoundary } })
           continue
         }
         const price = entry.price
@@ -714,18 +710,13 @@ export function createAdminRouter(database) {
         || targetEnd.getTime() - targetStart.getTime() > 8 * 24 * 60 * 60 * 1000) {
         return response.status(400).json({ error: 'Tuần cần sao chép không hợp lệ.' })
       }
-      const sourceStart = new Date(targetStart)
+     const sourceStart = new Date(targetStart)
       sourceStart.setDate(sourceStart.getDate() - 7)
-      sourceStart.setHours(0, 0, 0, 0)
-      const sourceEnd = new Date(sourceStart)
-      sourceEnd.setHours(23, 59, 59, 999)
       const targetStartBoundary = new Date(targetStart)
-      targetStartBoundary.setHours(0, 0, 0, 0)
       const targetEndBoundary = new Date(targetEnd)
-      targetEndBoundary.setHours(23, 59, 59, 999)
       const [sourceWeeks, targetWeeks] = await Promise.all([
-        farmBoxWeeks.find({ startDate: { $gte: sourceStart, $lte: sourceEnd } }).toArray(),
-        farmBoxWeeks.find({ startDate: { $gte: targetStartBoundary, $lte: new Date(targetStartBoundary.getTime() + 24 * 60 * 60 * 1000 - 1) } }).toArray(),
+        farmBoxWeeks.find({ startDate: { $gte: new Date(sourceStart.getTime() - 18 * 60 * 60 * 1000), $lte: new Date(sourceStart.getTime() + 18 * 60 * 60 * 1000) } }).toArray(),
+        farmBoxWeeks.find({ startDate: { $gte: new Date(targetStartBoundary.getTime() - 18 * 60 * 60 * 1000), $lte: new Date(targetStartBoundary.getTime() + 18 * 60 * 60 * 1000) } }).toArray(),
       ])
       const selectedSource = sourceWeeks.filter((week) => week.selectedForWeek !== false)
       if (!selectedSource.length) return response.status(409).json({ error: 'Tuần trước chưa có Farm Box nào được chọn để sao chép.' })
