@@ -7604,7 +7604,7 @@ function App() {
     if (!root) return undefined
     const closePicker = () => root.querySelector('[data-imperfect-combo-picker-modal]')?.remove()
     const closeIngredientPicker = () => root.querySelector('[data-imperfect-ingredient-picker-modal]')?.remove()
-    const closeEditor = () => root.querySelector('[data-imperfect-combo-editor-modal]')?.remove()
+    const closeEditor = () => document.querySelector('[data-imperfect-combo-editor-modal]')?.remove()
     const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
     })[character])
@@ -7688,7 +7688,7 @@ function App() {
         modal.addEventListener('click', (modalEvent) => {
           if (modalEvent.target === modal || modalEvent.target.closest('[data-close-imperfect-editor]')) closeEditor()
         })
-        root.append(modal)
+        document.body.append(modal)
         return
       }
       const editButton = event.target.closest?.('[data-imperfect-combo-edit]')
