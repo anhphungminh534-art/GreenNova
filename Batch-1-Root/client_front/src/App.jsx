@@ -7831,9 +7831,6 @@ function App() {
     return () => {
       root.removeEventListener('click', handleClick)
       root.removeEventListener('submit', handleSubmit)
-      closePicker()
-      closeIngredientPicker()
-      closeEditor()
     }
   }, [route.path, screen.bodyHtml, adminImperfectCombos, adminImperfectIngredients])
 
