@@ -6821,6 +6821,8 @@ function App() {
     let selectedWeekBoxIds = new Set()
     let selectionInitializedFor = ''
     let refreshFarmBoxesAfterClose = false
+    let newBoxName = ''
+    let newBoxPrice = ''
     let draft = { pricingMode: 'manual', manualPrice: 0, boxName: '', items: [] }
     let saveMessage = ''
     let saveIsError = false
@@ -6966,6 +6968,9 @@ function App() {
       selectedBox = null
       selectedWeek = null
       showWeekSelector = false
+      showCreateBox = false
+      newBoxName = ''
+      newBoxPrice = ''
       selectionInitializedFor = ''
       render()
       modal.classList.remove('hidden')
@@ -7000,6 +7005,58 @@ function App() {
       render()
     }
     const handleClick = async (event) => {
+      const createToggle = event.target.closest?.('[data-fb-demo-create-toggle]')
+      if (createToggle) {
+        showCreateBox = true
+        newBoxName = ''
+        newBoxPrice = ''
+        saveMessage = ''
+        render()
+        return
+      }
+      const createBoxButton = event.target.closest?.('[data-fb-demo-create-box]')
+      if (createBoxButton) {
+        const name = String(newBoxName || '').trim()
+        const price = Math.round(Number(newBoxPrice) || 0)
+        if (!name || price <= 0) {
+          saveIsError = true
+          saveMessage = 'Nhập tên Farm Box và giá gói lớn hơn 0đ.'
+          render()
+          return
+        }
+        const token = sessionStorage.getItem('greennovaToken')
+        if (!token) { saveIsError = true; saveMessage = 'Phiên đăng nhập quản trị đã hết hạn. Hãy đăng nhập lại.'; render(); return }
+        createBoxButton.disabled = true
+        createBoxButton.textContent = 'Đang tạo…'
+        try {
+          const response = await fetch('/api/admin/farm-boxes', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ name, price }),
+          })
+          const payload = await response.json().catch(() => ({}))
+          if (!response.ok) throw new Error(payload.error || 'Không thể tạo Farm Box mới.')
+          const refreshed = await fetch('/api/farm-boxes', { headers: { Authorization: `Bearer ${token}` } })
+          const refreshedPayload = await refreshed.json().catch(() => ({}))
+          if (!refreshed.ok || !Array.isArray(refreshedPayload.data)) throw new Error('Đã tạo Farm Box nhưng chưa tải lại được danh sách. Hãy tải lại trang quản trị.')
+          farmBoxes.splice(0, farmBoxes.length, ...refreshedPayload.data)
+          const createdBox = farmBoxes.find((box) => box.id === payload.data?.id)
+          const priceTab = sizeTabs.find((tab) => tab.accepts(price))
+          if (priceTab) activeSize = priceTab.key
+          showCreateBox = false
+          newBoxName = ''
+          newBoxPrice = ''
+          if (createdBox) loadDraft(offerFor(createdBox))
+          refreshFarmBoxesAfterClose = true
+          saveIsError = false
+          saveMessage = 'Đã tạo Farm Box riêng. Thêm nông sản vào thực đơn rồi bấm Lưu để mở gói cho tuần này.'
+        } catch (error) {
+          saveIsError = true
+          saveMessage = error.message || 'Tạo Farm Box mới thất bại.'
+        }
+        render()
+        return
+      }
       const copyWeekButton = event.target.closest?.('[data-admin-farmbox-copy-week]')
       if (copyWeekButton) {
         event.preventDefault()
@@ -7287,6 +7344,10 @@ function App() {
       }
     }
     const handleChange = (event) => {
+      const newNameInput = event.target.closest?.('[data-fb-demo-new-name]')
+      if (newNameInput) { newBoxName = newNameInput.value; return }
+      const newPriceInput = event.target.closest?.('[data-fb-demo-new-price]')
+      if (newPriceInput) { newBoxPrice = newPriceInput.value; return }
       const weekChoice = event.target.closest?.('[data-fb-demo-week-choice]')
       if (weekChoice) {
         if (weekChoice.checked) selectedWeekBoxIds.add(weekChoice.dataset.fbDemoWeekChoice)
