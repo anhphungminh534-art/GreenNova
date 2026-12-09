@@ -2429,10 +2429,10 @@ function renderFarmBoxWeeksScreen(documentFromStitch, route, farmBoxes, search) 
 
   const size = routeSizes[route.path]
   const sizeLabels = { nho: 'nhỏ', vua: 'vừa', lon: 'lớn' }
-  const sizeTerms = {
-    nho: ['nho', 'mini', 'small'],
-    vua: ['vua', 'standard', 'medium'],
-    lon: ['lon', 'sum vay', 'large'],
+  const priceMatchesSize = {
+    nho: (price) => price > 0 && price < 199000,
+    vua: (price) => price >= 199000 && price < 300000,
+    lon: (price) => price >= 300000,
   }
   const sizeLabel = sizeLabels[size]
   const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
@@ -2448,13 +2448,14 @@ function renderFarmBoxWeeksScreen(documentFromStitch, route, farmBoxes, search) 
   const dateKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
   const dayStart = new Date()
   dayStart.setHours(0, 0, 0, 0)
-  const typedBoxes = (farmBoxes || []).filter((box) => {
-    const searchable = normalizeLabel(`${box.name || ''} ${box.type || ''}`)
-    return sizeTerms[size]?.some((term) => searchable.includes(term))
-  })
-  // Older FarmBox records may not include a size in their name/type yet. In
-  // that case the calendar is shared, while the selected size stays in the URL.
-  const matchedBoxes = typedBoxes.length ? typedBoxes : (farmBoxes || [])
+  // Admin classifies Farm Boxes by their configured weekly price. Use the same
+  // rule here so renaming a box cannot move it to the wrong customer category.
+  const matchedBoxes = (farmBoxes || []).map((box) => ({
+    ...box,
+    weeks: (box.weeks || []).filter((week) => (
+      week.selectedForWeek !== false && (!priceMatchesSize[size] || priceMatchesSize[size](Number(week.price) || 0))
+    )),
+  })).filter((box) => box.weeks.length)
   const weeksByKey = new Map()
   matchedBoxes.forEach((box) => {
     ;(box.weeks || []).filter((week) => week.selectedForWeek !== false).forEach((week) => {
@@ -7263,6 +7264,7 @@ function App() {
           }
           savedWeek.name = name
           savedWeek.price = price
+          savedWeek.selectedForWeek = true
           savedWeek.pricingMode = draft.pricingMode
           savedWeek.maxBoxes = Math.max(Number(savedWeek.bookedBoxes) || 0, Math.floor(Number(draft.maxBoxes) || 60), 1)
           savedWeek.items = (draft.items || []).map((item) => ({ ...item, quantity: Number(item.quantity) }))
@@ -7272,6 +7274,7 @@ function App() {
             selectedWeekId = savedWeek.id
           }
           draft.manualPrice = price
+          refreshFarmBoxesAfterClose = true
           saveIsError = false
           saveMessage = payload.message || 'Đã lưu cấu hình Farm Box vào MongoDB.'
         } catch (error) {
