@@ -94,7 +94,13 @@ app.get('/api/combos', async (_request, response, next) => {
     const productDocs = productIds.length
       ? await database.collection('products').find({ _id: { $in: productIds } }, { projection: { name: 1, unit: 1 } }).toArray()
       : []
-    const productsById = new Map(productDocs.map((product) => [product._id.toString(), product]))
+   const imperfectDocs = productIds.length
+      ? await database.collection('imperfectForCombos').find({ _id: { $in: productIds } }, { projection: { name: 1, weightUnit: 1, unit: 1 } }).toArray()
+      : []
+    const productsById = new Map([
+      ...imperfectDocs.map((doc) => [doc._id.toString(), { ...doc, unit: doc.unit || doc.weightUnit || 'kg' }]),
+      ...productDocs.map((product) => [product._id.toString(), product]),
+    ])
     response.json({ data: stockedCombos.map((combo) => {
       const items = combo.items || []
       const stock = availableComboStock(combo)
