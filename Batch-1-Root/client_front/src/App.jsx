@@ -3802,7 +3802,7 @@ function renderAdminFarmBoxSelectedWeeks(documentFromStitch, route, farmBoxes = 
           <article class="flex min-w-0 items-center gap-3 rounded-xl border border-[#dbe8dc] bg-white p-3 shadow-sm">
             <img src="${escapeHtml(box.image || '')}" alt="${escapeHtml(box.name)}" class="h-16 w-20 shrink-0 rounded-lg bg-[#eaf4e9] object-cover" loading="lazy" />
             <div class="min-w-0 flex-1">
-              <h4 class="truncate text-sm font-semibold text-[#203528]">${escapeHtml(box.name || 'Farm Box')}</h4>
+              <h4 class="truncate text-sm font-semibold text-[#203528]">${escapeHtml(offer.name || box.name || 'Farm Box')}</h4>
               <p class="mt-1 text-xs text-[#647467]">${totalWeight ? `${Number(totalWeight.toFixed(2))} kg · ` : ''}${(offer.items || []).length} mặt hàng</p>
             </div>
             <strong class="shrink-0 text-sm font-bold text-[#076332]">${moneyLabel(offer.price ?? box.price)}</strong>
